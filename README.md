@@ -1,0 +1,55 @@
+# ghost-mcp
+
+Remote MCP server that lets Claude Web create and revise **draft** posts in the Ghost blog.
+It wraps the Ghost Admin API. There is no tool to publish, schedule or delete.
+Design: child page "Rancangan server MCP Ghost" under the MKT-008 card in Notion.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `list_tags` | Lists existing tags; `create_draft` accepts only these |
+| `list_drafts` | Lists the 20 most recently updated drafts |
+| `create_draft` | Markdown to HTML, always `status: draft` |
+| `update_draft` | Changes a draft; refuses any post that is not a draft; never sends `status` |
+
+## Environment
+
+| Variable | Notes |
+|---|---|
+| `MCP_BEARER_TOKEN` | Required, at least 32 characters. Claude Web sends it as `Authorization: Bearer` |
+| `GHOST_ADMIN_KEY` | Required, `<24-char id>:<64 hex secret>`, the Admin API key shown by a Ghost Custom Integration. Never commit it |
+| `GHOST_URL` | Required. Internal URL of Ghost (for Dokploy, the Ghost service name and port 2368) |
+| `GHOST_FORWARD_PROTO` | Set to `https` when Ghost's `url` is https, so internal HTTP calls are not redirected |
+| `GHOST_PUBLIC_URL` | Default `https://blog.erdbuilderpro.com`, used for edit links |
+| `MEDIA_BASE_URL` | Default `https://media.erdbuilderpro.com/`; `feature_image` must start with it |
+| `RATE_LIMIT_PER_MINUTE` | Default 30, global |
+| `PORT` | Default 3000. Endpoints: `POST /mcp`, `GET /healthz` |
+
+## Run and test
+
+Needs Node 24 (runs the TypeScript files directly).
+
+```sh
+npm install
+npm test        # unit tests plus MCP-over-HTTP tests against a fake Ghost
+npm run test:integration   # needs GHOST_URL and GHOST_ADMIN_KEY of a THROWAWAY Ghost
+npm start       # needs the environment above
+```
+
+## Limits
+
+- A post could be published between the draft check and the update in `update_draft`. The window is a few milliseconds and the call only edits fields.
+- Stateless: a new MCP server and transport per request.
+- Image upload is not in v1.
+- Verified against Ghost 6.82.0 (SQLite, local container): create, update, tag mapping and the refusal to edit a published post. The Dokploy internal network and `X-Forwarded-Proto` are still to be tested in MKT-008.2.
+
+## Docker
+
+```sh
+docker build -t ghost-mcp .
+docker run -p 127.0.0.1:3000:3000 \
+  -e MCP_BEARER_TOKEN=... -e GHOST_URL=... -e GHOST_ADMIN_KEY=... ghost-mcp
+```
+
+Image: `node:24-bookworm-slim`, production dependencies only, runs as user `node`, healthcheck on `/healthz`. No secret is baked in; pass every variable at runtime (in Dokploy: Environment tab).
