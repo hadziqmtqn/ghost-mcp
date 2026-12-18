@@ -38,7 +38,7 @@ export function buildServer(client: GhostClient, config: DraftConfig, audit: Aud
 
   server.registerTool(
     "list_drafts",
-    { description: "List the 20 most recently updated draft posts.", inputSchema: {}, annotations: { readOnlyHint: true } },
+    { description: "List the 20 most recently updated draft posts (blog posts, not pages).", inputSchema: {}, annotations: { readOnlyHint: true } },
     run("list_drafts", () => listDrafts(client, config)),
   );
 
@@ -61,6 +61,33 @@ export function buildServer(client: GhostClient, config: DraftConfig, audit: Aud
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
     async (args) => run("update_draft", () => updateDraft(client, config, args as any))(),
+  );
+
+  server.registerTool(
+    "list_page_drafts",
+    { description: "List the 20 most recently updated draft pages (static Ghost pages, not posts).", inputSchema: {}, annotations: { readOnlyHint: true } },
+    run("list_page_drafts", () => listDrafts(client, config, "pages")),
+  );
+
+  server.registerTool(
+    "create_page_draft",
+    {
+      description:
+        "Create a Ghost page (a static page such as About, not a blog post) as a draft from Markdown. The page is always a draft; the owner reviews and publishes it in Ghost. Tags must already exist. feature_image must be an already uploaded media.erdbuilderpro.com URL.",
+      inputSchema: createDraftShape,
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+    async (args) => run("create_page_draft", () => createDraft(client, config, args as any, "pages"))(),
+  );
+
+  server.registerTool(
+    "update_page_draft",
+    {
+      description: "Change fields of an existing draft page. Refuses pages that are not drafts. Only the fields you pass are changed.",
+      inputSchema: updateDraftShape,
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+    async (args) => run("update_page_draft", () => updateDraft(client, config, args as any, "pages"))(),
   );
 
   return server;

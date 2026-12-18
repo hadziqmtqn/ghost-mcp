@@ -19,11 +19,12 @@ before(async () => {
       received.push({ method: req.method ?? "", url: req.url ?? "", body });
       res.setHeader("Content-Type", "application/json");
       if (req.url?.includes("/tags/")) return res.end(JSON.stringify({ tags: [{ id: "t1", name: "erd", slug: "erd" }] }));
+      const key = req.url?.includes("/admin/pages/") ? "pages" : "posts";
       if (req.method === "POST") {
-        const post = JSON.parse(body).posts[0];
-        return res.end(JSON.stringify({ posts: [{ id: "64f1a2b3c4d5e6f708192a3c", title: post.title, slug: "s", status: post.status, updated_at: "u" }] }));
+        const post = JSON.parse(body)[key][0];
+        return res.end(JSON.stringify({ [key]: [{ id: "64f1a2b3c4d5e6f708192a3c", title: post.title, slug: "s", status: post.status, updated_at: "u" }] }));
       }
-      res.end(JSON.stringify({ posts: [] }));
+      res.end(JSON.stringify({ [key]: [] }));
     });
   }).listen(GHOST_PORT);
   child = spawn(process.execPath, ["src/server.ts"], {
@@ -54,11 +55,32 @@ test("rejects requests without the bearer token", async () => {
   assert.equal((await rpc("tools/list", {}, "wrong")).status, 401);
 });
 
-test("exposes exactly the four draft-only tools", async () => {
+test("exposes exactly the draft-only post and page tools", async () => {
   const response = await rpc("tools/list", {});
   assert.equal(response.status, 200);
   const names = (await response.json()).result.tools.map((t: any) => t.name).sort();
-  assert.deepEqual(names, ["create_draft", "list_drafts", "list_tags", "update_draft"]);
+  assert.deepEqual(names, [
+    "create_draft",
+    "create_page_draft",
+    "list_drafts",
+    "list_page_drafts",
+    "list_tags",
+    "update_draft",
+    "update_page_draft",
+  ]);
+});
+
+test("create_page_draft over MCP reaches the Ghost pages endpoint as a draft", async () => {
+  const response = await rpc("tools/call", {
+    name: "create_page_draft",
+    arguments: { title: "Tentang", markdown: "isi", status: "published" },
+  });
+  const result = (await response.json()).result;
+  assert.equal(result.isError, undefined);
+  assert.match(JSON.parse(result.content[0].text).edit_url, /\/ghost\/#\/editor\/page\//);
+  const request = received.filter((r) => r.method === "POST").at(-1)!;
+  assert.ok(request.url.startsWith("/ghost/api/admin/pages/"));
+  assert.equal(JSON.parse(request.body).pages[0].status, "draft");
 });
 
 test("create_draft over MCP reaches Ghost as a draft and ignores a smuggled status", async () => {
@@ -69,7 +91,7 @@ test("create_draft over MCP reaches Ghost as a draft and ignores a smuggled stat
   const result = (await response.json()).result;
   assert.equal(result.isError, undefined);
   assert.equal(JSON.parse(result.content[0].text).status, "draft");
-  const post = received.filter((r) => r.method === "POST").map((r) => JSON.parse(r.body).posts[0]).at(-1);
+  const post = received.filter((r) => r.method === "POST" && r.url.startsWith("/ghost/api/admin/posts/")).map((r) => JSON.parse(r.body).posts[0]).at(-1);
   assert.equal(post.status, "draft");
 });
 

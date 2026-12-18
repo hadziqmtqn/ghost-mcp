@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GhostError, type GhostClient } from "./ghost-client.ts";
+import { GhostError, type GhostClient, type GhostResource } from "./ghost-client.ts";
 import { renderMarkdown } from "./markdown.ts";
 
 export interface DraftConfig {
@@ -23,7 +23,7 @@ export const createDraftShape = {
 };
 
 export const updateDraftShape = {
-  id: z.string().regex(/^[0-9a-f]{24}$/i, "id must be a 24-character Ghost post id"),
+  id: z.string().regex(/^[0-9a-f]{24}$/i, "id must be a 24-character Ghost id"),
   title: z.string().min(1).max(255).optional(),
   markdown: z.string().min(1).max(200_000).optional(),
   ...optionalFields,
@@ -73,31 +73,45 @@ async function buildPayload(client: GhostClient, fields: Fields, config: DraftCo
   return payload;
 }
 
-const editUrl = (config: DraftConfig, id: string): string => `${config.publicUrl.replace(/\/+$/, "")}/ghost/#/editor/post/${id}`;
+const editorKind: Record<GhostResource, string> = { posts: "post", pages: "page" };
+const itemName: Record<GhostResource, string> = { posts: "Post", pages: "Page" };
 
-export async function createDraft(client: GhostClient, config: DraftConfig, input: Fields & { title: string; markdown: string }) {
+const editUrl = (config: DraftConfig, id: string, resource: GhostResource): string =>
+  `${config.publicUrl.replace(/\/+$/, "")}/ghost/#/editor/${editorKind[resource]}/${id}`;
+
+export async function createDraft(
+  client: GhostClient,
+  config: DraftConfig,
+  input: Fields & { title: string; markdown: string },
+  resource: GhostResource = "posts",
+) {
   const payload = await buildPayload(client, input, config);
   // The status is set here and nowhere in the input schema, so a caller cannot publish.
-  const post = await client.createPost({ ...payload, status: "draft" });
-  return { id: post.id, title: post.title, status: post.status, edit_url: editUrl(config, post.id) };
+  const post = await client.createPost({ ...payload, status: "draft" }, resource);
+  return { id: post.id, title: post.title, status: post.status, edit_url: editUrl(config, post.id, resource) };
 }
 
-export async function updateDraft(client: GhostClient, config: DraftConfig, input: Fields & { id: string }) {
+export async function updateDraft(
+  client: GhostClient,
+  config: DraftConfig,
+  input: Fields & { id: string },
+  resource: GhostResource = "posts",
+) {
   const { id, ...fields } = input;
-  const current = await client.getPost(id);
+  const current = await client.getPost(id, resource);
   if (current.status !== "draft") {
-    throw new ValidationError(`Post ${id} is ${current.status}, not a draft. Only drafts can be changed here.`);
+    throw new ValidationError(`${itemName[resource]} ${id} is ${current.status}, not a draft. Only drafts can be changed here.`);
   }
   const payload = await buildPayload(client, fields, config);
   if (Object.keys(payload).length === 0) throw new ValidationError("Nothing to update");
   // status is never sent, so an update cannot publish or unpublish.
-  const post = await client.updatePost(id, { ...payload, updated_at: current.updated_at });
-  return { id: post.id, title: post.title, status: post.status, edit_url: editUrl(config, post.id) };
+  const post = await client.updatePost(id, { ...payload, updated_at: current.updated_at }, resource);
+  return { id: post.id, title: post.title, status: post.status, edit_url: editUrl(config, post.id, resource) };
 }
 
-export async function listDrafts(client: GhostClient, config: DraftConfig) {
-  const drafts = await client.listDrafts();
-  return drafts.map((p) => ({ id: p.id, title: p.title, updated_at: p.updated_at, edit_url: editUrl(config, p.id) }));
+export async function listDrafts(client: GhostClient, config: DraftConfig, resource: GhostResource = "posts") {
+  const drafts = await client.listDrafts(resource);
+  return drafts.map((p) => ({ id: p.id, title: p.title, updated_at: p.updated_at, edit_url: editUrl(config, p.id, resource) }));
 }
 
 export async function listTags(client: GhostClient) {

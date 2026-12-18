@@ -23,12 +23,13 @@ function fakeGhost(options: { postStatus?: string } = {}) {
     calls.push(call);
     const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status });
     if (url.includes("/tags/")) return json(200, { tags });
-    if (init.method === "GET" && url.includes(`/posts/${POST_ID}/`)) {
-      return json(200, { posts: [{ id: POST_ID, title: "Lama", slug: "lama", status: options.postStatus ?? "draft", updated_at: "2026-12-09T00:00:00.000Z" }] });
+    const key = url.includes("/admin/pages/") ? "pages" : "posts";
+    if (init.method === "GET" && url.includes(`/${key}/${POST_ID}/`)) {
+      return json(200, { [key]: [{ id: POST_ID, title: "Lama", slug: "lama", status: options.postStatus ?? "draft", updated_at: "2026-12-09T00:00:00.000Z" }] });
     }
-    if (init.method === "GET") return json(200, { posts: [{ id: POST_ID, title: "Lama", slug: "lama", status: "draft", updated_at: "x" }] });
-    const post = call.body.posts[0];
-    return json(200, { posts: [{ id: POST_ID, title: post.title ?? "Lama", slug: "s", status: post.status ?? "draft", updated_at: "y" }] });
+    if (init.method === "GET") return json(200, { [key]: [{ id: POST_ID, title: "Lama", slug: "lama", status: "draft", updated_at: "x" }] });
+    const post = call.body[key][0];
+    return json(200, { [key]: [{ id: POST_ID, title: post.title ?? "Lama", slug: "s", status: post.status ?? "draft", updated_at: "y" }] });
   }) as unknown as typeof fetch;
   const client = new GhostClient({ baseUrl: "http://ghost:2368/", adminKey: KEY, forwardProto: "https", fetchImpl });
   return { client, calls };
@@ -96,6 +97,38 @@ test("updateDraft sends updated_at and never a status", async () => {
 test("updateDraft with no fields is rejected", async () => {
   const { client } = fakeGhost();
   await assert.rejects(() => updateDraft(client, config, { id: POST_ID }), ValidationError);
+});
+
+test("page drafts use the pages endpoint, always as a draft, with a page edit link", async () => {
+  const { client, calls } = fakeGhost();
+  const result = await createDraft(client, config, { title: "Tentang", markdown: "isi", status: "published" } as any, "pages");
+  const post = calls.find((c) => c.method === "POST")!;
+  assert.ok(post.url.startsWith("http://ghost:2368/ghost/api/admin/pages/?source=html"));
+  assert.equal(post.body.pages[0].status, "draft");
+  assert.equal("posts" in post.body, false);
+  assert.equal(result.status, "draft");
+  assert.equal(result.edit_url, `https://blog.erdbuilderpro.com/ghost/#/editor/page/${POST_ID}`);
+  const drafts = await listDrafts(client, config, "pages");
+  assert.ok(calls.at(-1)!.url.includes("/admin/pages/?filter=status%3Adraft"));
+  assert.equal(drafts[0].edit_url, `https://blog.erdbuilderpro.com/ghost/#/editor/page/${POST_ID}`);
+});
+
+test("updateDraft on a page sends updated_at and no status to the pages endpoint", async () => {
+  const { client, calls } = fakeGhost();
+  await updateDraft(client, config, { id: POST_ID, title: "Baru" }, "pages");
+  const put = calls.find((c) => c.method === "PUT")!;
+  assert.ok(put.url.includes(`/admin/pages/${POST_ID}/`));
+  assert.equal(put.body.pages[0].updated_at, "2026-12-09T00:00:00.000Z");
+  assert.equal("status" in put.body.pages[0], false);
+});
+
+test("updateDraft refuses a published page and sends nothing", async () => {
+  const { client, calls } = fakeGhost({ postStatus: "published" });
+  await assert.rejects(
+    () => updateDraft(client, config, { id: POST_ID, title: "Baru" }, "pages"),
+    (e: Error) => e instanceof ValidationError && e.message.startsWith(`Page ${POST_ID} is published`),
+  );
+  assert.equal(calls.filter((c) => c.method === "PUT").length, 0);
 });
 
 test("Ghost errors surface a short message, not the response body", async () => {
