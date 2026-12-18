@@ -34,6 +34,9 @@ export interface GhostClientOptions {
   fetchImpl?: typeof fetch;
 }
 
+/** Ghost stores posts and pages with the same fields; only the endpoint and the response key differ. */
+export type GhostResource = "posts" | "pages";
+
 export interface GhostPost {
   id: string;
   title: string;
@@ -89,27 +92,27 @@ export class GhostClient {
     return json.tags ?? [];
   }
 
-  async listDrafts(): Promise<GhostPost[]> {
+  async listDrafts(resource: GhostResource = "posts"): Promise<GhostPost[]> {
     const filter = encodeURIComponent("status:draft");
     const json = await this.request(
       "GET",
-      `/posts/?filter=${filter}&limit=20&order=updated_at%20desc&fields=id,title,slug,status,updated_at`,
+      `/${resource}/?filter=${filter}&limit=20&order=updated_at%20desc&fields=id,title,slug,status,updated_at`,
     );
-    return json.posts ?? [];
+    return json[resource] ?? [];
   }
 
-  async getPost(id: string): Promise<GhostPost> {
-    const json = await this.request("GET", `/posts/${encodeURIComponent(id)}/?fields=id,title,slug,status,updated_at`);
-    return json.posts[0];
+  async getPost(id: string, resource: GhostResource = "posts"): Promise<GhostPost> {
+    const json = await this.request("GET", `/${resource}/${encodeURIComponent(id)}/?fields=id,title,slug,status,updated_at`);
+    return json[resource][0];
   }
 
-  async createPost(post: Record<string, unknown>): Promise<GhostPost> {
-    const json = await this.request("POST", "/posts/?source=html", { posts: [post] });
-    return json.posts[0];
+  async createPost(post: Record<string, unknown>, resource: GhostResource = "posts"): Promise<GhostPost> {
+    const json = await this.request("POST", `/${resource}/?source=html`, { [resource]: [post] });
+    return json[resource][0];
   }
 
-  async updatePost(id: string, post: Record<string, unknown>): Promise<GhostPost> {
-    const json = await this.request("PUT", `/posts/${encodeURIComponent(id)}/?source=html`, { posts: [post] });
-    return json.posts[0];
+  async updatePost(id: string, post: Record<string, unknown>, resource: GhostResource = "posts"): Promise<GhostPost> {
+    const json = await this.request("PUT", `/${resource}/${encodeURIComponent(id)}/?source=html`, { [resource]: [post] });
+    return json[resource][0];
   }
 }
