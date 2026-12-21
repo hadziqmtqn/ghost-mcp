@@ -3,8 +3,10 @@ import { GhostError, type GhostClient, type GhostResource } from "./ghost-client
 import { renderMarkdown } from "./markdown.ts";
 
 export interface DraftConfig {
-  mediaBase: string;
+  /** Public Ghost URL without a trailing slash, used for edit links. */
   publicUrl: string;
+  /** When set (ending in "/"), feature_image must start with it. When unset, any URL is accepted. */
+  mediaBase?: string;
 }
 
 const optionalFields = {
@@ -42,10 +44,14 @@ type Fields = {
 
 export class ValidationError extends Error {}
 
-function checkFeatureImage(url: string | undefined, mediaBase: string): void {
-  if (url !== undefined && !url.startsWith(mediaBase)) {
-    throw new ValidationError(`feature_image must start with ${mediaBase}`);
+function checkFeatureImage(url: string | undefined, mediaBase: string | undefined): void {
+  if (url === undefined) return;
+  if (mediaBase !== undefined) {
+    if (!url.startsWith(mediaBase)) throw new ValidationError(`feature_image must start with ${mediaBase}`);
+    return;
   }
+  // Without an allowlist, still refuse javascript:, data: and plain-http URLs.
+  if (new URL(url).protocol !== "https:") throw new ValidationError("feature_image must be an https URL");
 }
 
 async function resolveTags(client: GhostClient, names: string[] | undefined): Promise<{ id: string }[] | undefined> {

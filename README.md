@@ -16,7 +16,7 @@ Design: child page "Rancangan server MCP Ghost" under the MKT-008 card in Notion
 | `create_page_draft` | Same as `create_draft`, for a page (`/pages/`), always `status: draft` |
 | `update_page_draft` | Same as `update_draft`, for a page; refuses any page that is not a draft |
 
-Pages use the same fields and checks as posts (tags must exist, `feature_image` from the media domain). Their edit links open `/ghost/#/editor/page/<id>`.
+Pages use the same fields and checks as posts (tags must exist, `feature_image` under `MEDIA_BASE_URL` when it is set). Their edit links open `/ghost/#/editor/page/<id>`.
 
 ## Environment
 
@@ -26,18 +26,20 @@ Pages use the same fields and checks as posts (tags must exist, `feature_image` 
 | `GHOST_ADMIN_KEY` | Required, `<24-char id>:<64 hex secret>`, the Admin API key shown by a Ghost Custom Integration. Never commit it |
 | `GHOST_URL` | Required. Internal URL of Ghost (for Dokploy, the Ghost service name and port 2368) |
 | `GHOST_FORWARD_PROTO` | Set to `https` when Ghost's `url` is https, so internal HTTP calls are not redirected |
-| `GHOST_PUBLIC_URL` | Default `https://blog.erdbuilderpro.com`, used for edit links |
-| `MEDIA_BASE_URL` | Default `https://media.erdbuilderpro.com/`; `feature_image` must start with it |
+| `GHOST_PUBLIC_URL` | Required. Public URL of the blog, used for edit links, e.g. `https://blog.example.com` |
+| `MEDIA_BASE_URL` | Optional. When set, `feature_image` must start with it (a trailing `/` is added). When unset, any `https:` image URL is accepted and the server logs a warning at startup |
 | `RATE_LIMIT_PER_MINUTE` | Default 30, global |
 | `PORT` | Default 3000. Endpoints: `POST /mcp`, `GET /healthz` |
 
 ## Run and test
 
+The server checks every variable at startup and exits with an error if a required one is missing or malformed.
+
 Needs Node 24 (runs the TypeScript files directly).
 
 ```sh
 npm install
-npm test        # unit tests plus MCP-over-HTTP tests against a fake Ghost
+npm test        # unit tests plus MCP-over-HTTP tests against a fake Ghost (also run by CI on every PR)
 npm run test:integration   # needs GHOST_URL and GHOST_ADMIN_KEY of a THROWAWAY Ghost
 npm start       # needs the environment above
 ```
@@ -54,7 +56,8 @@ npm start       # needs the environment above
 ```sh
 docker build -t ghost-mcp .
 docker run -p 127.0.0.1:3000:3000 \
-  -e MCP_BEARER_TOKEN=... -e GHOST_URL=... -e GHOST_ADMIN_KEY=... ghost-mcp
+  -e MCP_BEARER_TOKEN=... -e GHOST_URL=... -e GHOST_ADMIN_KEY=... \
+  -e GHOST_PUBLIC_URL=https://blog.example.com ghost-mcp
 ```
 
 Image: `node:24-bookworm-slim`, production dependencies only, runs as user `node`, healthcheck on `/healthz`. No secret is baked in; pass every variable at runtime (in Dokploy: Environment tab).

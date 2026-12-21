@@ -28,7 +28,7 @@ before(async () => {
     });
   }).listen(GHOST_PORT);
   child = spawn(process.execPath, ["src/server.ts"], {
-    env: { ...process.env, PORT: String(MCP_PORT), MCP_BEARER_TOKEN: TOKEN, GHOST_URL: `http://127.0.0.1:${GHOST_PORT}`, GHOST_ADMIN_KEY: KEY },
+    env: { ...process.env, PORT: String(MCP_PORT), MCP_BEARER_TOKEN: TOKEN, GHOST_URL: `http://127.0.0.1:${GHOST_PORT}`, GHOST_ADMIN_KEY: KEY, GHOST_PUBLIC_URL: "https://blog.example.com", MEDIA_BASE_URL: "https://media.example.com" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise<void>((resolve) => child.stdout!.on("data", (d) => String(d).includes("listening") && resolve()));
@@ -68,6 +68,12 @@ test("exposes exactly the draft-only post and page tools", async () => {
     "update_draft",
     "update_page_draft",
   ]);
+});
+
+test("tool descriptions name the configured media base, not a hard-coded domain", async () => {
+  const tools = (await (await rpc("tools/list", {})).json()).result.tools;
+  const create = tools.find((t: any) => t.name === "create_draft");
+  assert.match(create.description, /under https:\/\/media\.example\.com\//);
 });
 
 test("create_page_draft over MCP reaches the Ghost pages endpoint as a draft", async () => {
