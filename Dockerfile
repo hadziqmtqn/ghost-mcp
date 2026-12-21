@@ -1,9 +1,9 @@
-FROM node:24-bookworm-slim AS deps
+FROM node:25-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-FROM node:24-bookworm-slim
+FROM node:25-bookworm-slim
 LABEL org.opencontainers.image.source="https://github.com/hadziqmtqn/ghost-mcp" \
       org.opencontainers.image.description="Draft-only remote MCP server for the Ghost Admin API" \
       org.opencontainers.image.licenses="MIT"
