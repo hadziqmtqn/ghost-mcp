@@ -7,7 +7,7 @@ import { GhostClient, GhostError, makeToken, parseAdminKey } from "../src/ghost-
 import { renderMarkdown } from "../src/markdown.ts";
 
 const KEY = "64f1a2b3c4d5e6f708192a3b:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-const config = { mediaBase: "https://media.erdbuilderpro.com/", publicUrl: "https://blog.erdbuilderpro.com" };
+const config = { mediaBase: "https://media.example.com/", publicUrl: "https://blog.example.com" };
 const POST_ID = "64f1a2b3c4d5e6f708192a3c";
 
 type Call = { method: string; url: string; headers: Record<string, string>; body?: any };
@@ -63,7 +63,7 @@ test("createDraft always sends status draft, even if the input tries to set one"
   const post = calls.find((c) => c.method === "POST")!.body.posts[0];
   assert.equal(post.status, "draft");
   assert.equal(result.status, "draft");
-  assert.match(result.edit_url, /^https:\/\/blog\.erdbuilderpro\.com\/ghost\/#\/editor\/post\//);
+  assert.match(result.edit_url, /^https:\/\/blog\.example\.com\/ghost\/#\/editor\/post\//);
 });
 
 test("createDraft maps tag names to existing tag ids and rejects unknown tags", async () => {
@@ -77,7 +77,13 @@ test("createDraft maps tag names to existing tag ids and rejects unknown tags", 
 test("feature_image must come from the media domain", async () => {
   const { client } = fakeGhost();
   await assert.rejects(() => createDraft(client, config, { title: "A", markdown: "b", feature_image: "https://evil.example/x.png" }), ValidationError);
-  await createDraft(client, config, { title: "A", markdown: "b", feature_image: "https://media.erdbuilderpro.com/content/images/2026/12/a.png" });
+  await createDraft(client, config, { title: "A", markdown: "b", feature_image: "https://media.example.com/content/images/2026/12/a.png" });
+});
+
+test("without a media base any feature_image URL is accepted", async () => {
+  const { client, calls } = fakeGhost();
+  await createDraft(client, { publicUrl: config.publicUrl }, { title: "A", markdown: "b", feature_image: "https://cdn.example.net/a.png" });
+  assert.equal(calls.find((c) => c.method === "POST")!.body.posts[0].feature_image, "https://cdn.example.net/a.png");
 });
 
 test("updateDraft refuses a published post and sends nothing", async () => {
@@ -107,10 +113,10 @@ test("page drafts use the pages endpoint, always as a draft, with a page edit li
   assert.equal(post.body.pages[0].status, "draft");
   assert.equal("posts" in post.body, false);
   assert.equal(result.status, "draft");
-  assert.equal(result.edit_url, `https://blog.erdbuilderpro.com/ghost/#/editor/page/${POST_ID}`);
+  assert.equal(result.edit_url, `https://blog.example.com/ghost/#/editor/page/${POST_ID}`);
   const drafts = await listDrafts(client, config, "pages");
   assert.ok(calls.at(-1)!.url.includes("/admin/pages/?filter=status%3Adraft"));
-  assert.equal(drafts[0].edit_url, `https://blog.erdbuilderpro.com/ghost/#/editor/page/${POST_ID}`);
+  assert.equal(drafts[0].edit_url, `https://blog.example.com/ghost/#/editor/page/${POST_ID}`);
 });
 
 test("updateDraft on a page sends updated_at and no status to the pages endpoint", async () => {

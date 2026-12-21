@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import pkg from "../package.json" with { type: "json" };
 import { GhostClient, GhostError } from "./ghost-client.ts";
 import {
   createDraft,
@@ -15,7 +16,10 @@ import {
 type Audit = (entry: Record<string, unknown>) => void;
 
 export function buildServer(client: GhostClient, config: DraftConfig, audit: Audit): McpServer {
-  const server = new McpServer({ name: "ghost-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "ghost-mcp", version: pkg.version });
+  const imageRule = config.mediaBase
+    ? `feature_image must be an already uploaded URL under ${config.mediaBase}.`
+    : "feature_image must be an already uploaded image URL.";
 
   const run = (tool: string, work: () => Promise<unknown>) => async () => {
     try {
@@ -46,7 +50,7 @@ export function buildServer(client: GhostClient, config: DraftConfig, audit: Aud
     "create_draft",
     {
       description:
-        "Create a Ghost draft from Markdown. The post is always a draft; the owner reviews and publishes it in Ghost. Tags must already exist. feature_image must be an already uploaded media.erdbuilderpro.com URL.",
+        `Create a Ghost draft from Markdown. The post is always a draft; the owner reviews and publishes it in Ghost. Tags must already exist. ${imageRule}`,
       inputSchema: createDraftShape,
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
@@ -73,7 +77,7 @@ export function buildServer(client: GhostClient, config: DraftConfig, audit: Aud
     "create_page_draft",
     {
       description:
-        "Create a Ghost page (a static page such as About, not a blog post) as a draft from Markdown. The page is always a draft; the owner reviews and publishes it in Ghost. Tags must already exist. feature_image must be an already uploaded media.erdbuilderpro.com URL.",
+        `Create a Ghost page (a static page such as About, not a blog post) as a draft from Markdown. The page is always a draft; the owner reviews and publishes it in Ghost. Tags must already exist. ${imageRule}`,
       inputSchema: createDraftShape,
       annotations: { readOnlyHint: false, destructiveHint: false },
     },

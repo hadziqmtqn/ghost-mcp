@@ -8,7 +8,7 @@ import { GhostClient, makeToken } from "../src/ghost-client.ts";
 const url = process.env.GHOST_URL;
 const key = process.env.GHOST_ADMIN_KEY;
 const skip = !url || !key;
-const config = { mediaBase: "https://media.erdbuilderpro.com/", publicUrl: url ?? "http://127.0.0.1:2368" };
+const config = { mediaBase: "https://media.example.com/", publicUrl: url ?? "http://127.0.0.1:2368" };
 const created: string[] = [];
 const createdPages: string[] = [];
 
