@@ -4,10 +4,13 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 FROM node:24-bookworm-slim
+LABEL org.opencontainers.image.source="https://github.com/hadziqmtqn/ghost-mcp" \
+      org.opencontainers.image.description="Draft-only remote MCP server for the Ghost Admin API" \
+      org.opencontainers.image.licenses="MIT"
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json ./
+COPY package.json LICENSE ./
 COPY src ./src
 USER node
 EXPOSE 3000

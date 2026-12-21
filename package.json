@@ -1,6 +1,23 @@
 {
   "name": "ghost-mcp",
   "version": "0.2.0",
+  "description": "Draft-only remote MCP server for the Ghost Admin API: Claude can create and revise draft posts and pages, never publish or delete.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hadziqmtqn/ghost-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hadziqmtqn/ghost-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ghost",
+    "ghost-cms",
+    "claude",
+    "drafts"
+  ],
   "private": true,
   "type": "module",
   "engines": {
