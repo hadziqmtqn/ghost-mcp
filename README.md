@@ -27,7 +27,7 @@ Pages use the same fields and checks as posts (tags must exist, `feature_image` 
 | `GHOST_URL` | Required. Internal URL of Ghost (for Dokploy, the Ghost service name and port 2368) |
 | `GHOST_FORWARD_PROTO` | Set to `https` when Ghost's `url` is https, so internal HTTP calls are not redirected |
 | `GHOST_PUBLIC_URL` | Required. Public URL of the blog, used for edit links, e.g. `https://blog.example.com` |
-| `MEDIA_BASE_URL` | Optional. When set, `feature_image` must start with it (a trailing `/` is added). When unset, any image URL is accepted |
+| `MEDIA_BASE_URL` | Optional. When set, `feature_image` must start with it (a trailing `/` is added). When unset, any `https:` image URL is accepted and the server logs a warning at startup |
 | `RATE_LIMIT_PER_MINUTE` | Default 30, global |
 | `PORT` | Default 3000. Endpoints: `POST /mcp`, `GET /healthz` |
 

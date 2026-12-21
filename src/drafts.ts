@@ -45,9 +45,13 @@ type Fields = {
 export class ValidationError extends Error {}
 
 function checkFeatureImage(url: string | undefined, mediaBase: string | undefined): void {
-  if (url !== undefined && mediaBase !== undefined && !url.startsWith(mediaBase)) {
-    throw new ValidationError(`feature_image must start with ${mediaBase}`);
+  if (url === undefined) return;
+  if (mediaBase !== undefined) {
+    if (!url.startsWith(mediaBase)) throw new ValidationError(`feature_image must start with ${mediaBase}`);
+    return;
   }
+  // Without an allowlist, still refuse javascript:, data: and plain-http URLs.
+  if (new URL(url).protocol !== "https:") throw new ValidationError("feature_image must be an https URL");
 }
 
 async function resolveTags(client: GhostClient, names: string[] | undefined): Promise<{ id: string }[] | undefined> {

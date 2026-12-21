@@ -9,6 +9,9 @@ const config = readConfig(process.env);
 const client = new GhostClient({ baseUrl: config.ghostUrl, adminKey: config.adminKey, forwardProto: config.forwardProto });
 const allowed = createRateLimiter(config.rateLimitPerMinute);
 const audit = (entry: Record<string, unknown>) => console.log(JSON.stringify({ ts: new Date().toISOString(), ...entry }));
+if (!config.draft.mediaBase) {
+  audit({ event: "warning", message: "MEDIA_BASE_URL is not set: feature_image accepts any https URL" });
+}
 
 const MAX_BODY = 512 * 1024;
 

@@ -19,7 +19,7 @@ export function buildServer(client: GhostClient, config: DraftConfig, audit: Aud
   const server = new McpServer({ name: "ghost-mcp", version: pkg.version });
   const imageRule = config.mediaBase
     ? `feature_image must be an already uploaded URL under ${config.mediaBase}.`
-    : "feature_image must be an already uploaded image URL.";
+    : "feature_image must be an already uploaded https image URL.";
 
   const run = (tool: string, work: () => Promise<unknown>) => async () => {
     try {

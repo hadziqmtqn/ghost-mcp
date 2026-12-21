@@ -80,10 +80,14 @@ test("feature_image must come from the media domain", async () => {
   await createDraft(client, config, { title: "A", markdown: "b", feature_image: "https://media.example.com/content/images/2026/12/a.png" });
 });
 
-test("without a media base any feature_image URL is accepted", async () => {
+test("without a media base any https feature_image is accepted, other schemes are not", async () => {
   const { client, calls } = fakeGhost();
   await createDraft(client, { publicUrl: config.publicUrl }, { title: "A", markdown: "b", feature_image: "https://cdn.example.net/a.png" });
   assert.equal(calls.find((c) => c.method === "POST")!.body.posts[0].feature_image, "https://cdn.example.net/a.png");
+  for (const bad of ["javascript:alert(1)", "data:image/png;base64,AAAA", "http://169.254.169.254/latest"]) {
+    await assert.rejects(() => createDraft(client, { publicUrl: config.publicUrl }, { title: "A", markdown: "b", feature_image: bad }), ValidationError);
+  }
+  assert.equal(calls.filter((c) => c.method === "POST").length, 1);
 });
 
 test("updateDraft refuses a published post and sends nothing", async () => {
